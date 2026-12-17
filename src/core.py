@@ -52,6 +52,7 @@ class ImageInstanceOps:
         return in_omr
 
     def read_omr_response(self, template, image, name, save_dir=None):
+        self.multiple_mark_fields = set()
         config = self.tuning_config
         auto_align = config.alignment_params.auto_align
         try:
@@ -367,6 +368,8 @@ class ImageInstanceOps:
                     # a single digit into a garbled multi-character string. Collapse to the
                     # single darkest bubble instead, while still flagging the sheet as
                     # multi-marked so it gets routed for manual review.
+                    if len(detected_bubbles) > 1:
+                        self.multiple_mark_fields.add(field_block_bubbles[0].field_label)
                     if is_digit_col and len(detected_bubbles) > 1:
                         strip_vals = all_q_vals[strip_start_box_no:total_q_box_no]
                         min_idx = strip_vals.index(min(strip_vals))

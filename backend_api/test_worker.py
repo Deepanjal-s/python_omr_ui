@@ -69,7 +69,9 @@ def test_blank_warning_excludes_ids_and_counts_multiple_marks_as_answered(answer
         custom_labels={},
         non_custom_labels=answers.keys(),
     )
+    template.image_instance_ops.multiple_mark_fields = {'r1', 'q1'}
     row, _ = read_page(template, object(), 'page_1.png')
+    assert row['multiple_mark_fields'] == ['q1', 'r1']
     assert bool(row['warnings']) == warns
     assert row['responses']['q2'] == 'AB'
 

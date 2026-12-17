@@ -59,6 +59,15 @@ def test_template_catalog():
     assert client.get('/templates/missing', headers=headers).status_code == 404
 
 
+def test_blank_sheet_requires_authentication_and_a_known_printable_template():
+    url = '/templates/pragathi_200q/blank'
+    assert client.get(url).status_code == 401
+    response = client.get(url, headers=headers)
+    assert response.status_code == 200
+    assert response.headers['content-type'] == 'image/png'
+    assert client.get('/templates/120q/blank', headers=headers).status_code == 404
+
+
 def test_image_uploads_use_magic_bytes_and_return_blank_warning():
     from io import BytesIO
     from PIL import Image

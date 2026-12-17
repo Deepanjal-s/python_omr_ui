@@ -84,6 +84,7 @@ def read_page(template, image, name):
     return {
         'responses': get_concatenated_response(answers, template),
         'multiple_marks': bool(multiple),
+        'multiple_mark_fields': sorted(ops.multiple_mark_fields),
         'warnings': warnings,
     }, marked
 

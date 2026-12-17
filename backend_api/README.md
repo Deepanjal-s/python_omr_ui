@@ -61,3 +61,15 @@ OMR_HEADLESS=1 python s200_synth.py /path/to/omr-200q-blank.pdf /path/to/synthet
 ```
 
 The 200q scripts use 20 deterministic synthetic pages, rotations up to 3 degrees, and a fill intensity of 110 on the 0–255 grayscale scale. The comparison prints aggregate counts.
+
+## Paper quiz review
+
+Completed scan rows include `multiple_mark_fields` alongside the existing
+page-wide `multiple_marks` flag. It lists the detected fields with overlapping
+marks, including a digit field whose answer was reduced to the darkest choice.
+The web review can then apply the quiz's multi-answer rule without hiding
+identifier conflicts.
+
+Use authenticated `GET /templates/{name}/blank` for a printable blank asset
+bundled with the template. Available assets include the blank
+`pragathi_200q` reference. For `120q`, use the school's matching blank PDF.

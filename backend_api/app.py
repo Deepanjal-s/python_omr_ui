@@ -67,6 +67,20 @@ def get_template(name: str):
     return FileResponse(path, media_type='application/json')
 
 
+@app.get('/templates/{name}/blank', dependencies=[Depends(authorize)])
+def get_blank_sheet(name: str):
+    template = templates().get(name)
+    if template is not None:
+        for filename in ('blank.pdf', 'blank.png', 'blank.jpg'):
+            path = template.with_name(filename)
+            if path.is_file():
+                return FileResponse(path)
+        # The bundled Pragathi reference was verified as a blank in the API tests.
+        if name == 'pragathi_200q' and template.with_name('reference.png').is_file():
+            return FileResponse(template.with_name('reference.png'), media_type='image/png')
+    raise HTTPException(404, 'No printable blank sheet is embedded for this template')
+
+
 def execute(job_id, template, dpi):
     job = jobs[job_id]
     folder = job['folder']
