@@ -46,3 +46,39 @@ def test_job_lifecycle(monkeypatch):
     assert client.get(f'/jobs/{job_id}/pages/1/invalid', headers=headers).status_code == 400
     assert client.delete(f'/jobs/{job_id}', headers=headers).status_code == 200
     assert client.get(f'/jobs/{job_id}', headers=headers).status_code == 404
+
+
+def test_template_catalog():
+    names = client.get('/templates', headers=headers).json()
+    assert {'120q', 'pragathi_200q', 'Standard_Template', 'omr_template_data_100'} <= set(names)
+    for name in names:
+        response = client.get(f'/templates/{name}', headers=headers)
+        assert response.status_code == 200
+        assert 'fieldBlocks' in response.json()
+    assert client.get('/templates/120q').status_code == 401
+    assert client.get('/templates/missing', headers=headers).status_code == 404
+
+
+def test_image_uploads_use_magic_bytes_and_return_blank_warning():
+    from io import BytesIO
+    from PIL import Image
+
+    for fmt in ('JPEG', 'PNG'):
+        # Render the public blank 200q template reference as a single image upload.
+        with Image.open('templates/pragathi_200q/reference.png') as reference:
+            data = BytesIO()
+            reference.convert('L').save(data, format=fmt)
+        response = client.post('/jobs', headers=headers, data={'template': 'pragathi_200q'},
+                               files={'pdf': ('misleading.pdf', data.getvalue(), 'application/pdf')})
+        assert response.status_code == 202
+        job_id = response.json()['id']
+        try:
+            job = client.get(f'/jobs/{job_id}', headers=headers).json()
+            assert job['status'] == 'completed'
+            row, = job['rows']
+            assert row['error'] is None
+            assert row['warnings'] == ['More than half of the answers are blank.']
+            for kind in ('page', 'marked'):
+                assert client.get(f'/jobs/{job_id}/pages/1/{kind}', headers=headers).status_code == 200
+        finally:
+            client.delete(f'/jobs/{job_id}', headers=headers)
