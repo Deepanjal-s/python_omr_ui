@@ -5,6 +5,8 @@ from src.processors.manager import Processor
 class ImagePreprocessor(Processor):
     """Base class for an extension that applies some preprocessing to the input image"""
 
+    uses_original_size = False
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 

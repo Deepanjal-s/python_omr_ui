@@ -54,6 +54,8 @@ class FeatureBasedAlignment(ImagePreprocessor):
 
         # Detect ORB features and compute descriptors.
         from_keypoints, from_descriptors = self.orb.detectAndCompute(image, None)
+        if from_descriptors is None or self.to_descriptors is None:
+            return None
 
         # Match features.
         matcher = cv2.DescriptorMatcher_create(
@@ -71,6 +73,8 @@ class FeatureBasedAlignment(ImagePreprocessor):
         # Remove not so good matches
         num_good_matches = int(len(matches) * self.good_match_percent)
         matches = matches[:num_good_matches]
+        if len(matches) < (3 if self.transform_2_d else 4):
+            return None
 
         # Draw top matches
         if config.outputs.show_image_level > 2:
@@ -91,8 +95,8 @@ class FeatureBasedAlignment(ImagePreprocessor):
         height, width = self.ref_img.shape
         if self.transform_2_d:
             m, _inliers = cv2.estimateAffine2D(points1, points2)
-            return cv2.warpAffine(image, m, (width, height))
+            return cv2.warpAffine(image, m, (width, height)) if m is not None else None
 
         # Use homography
         h, _mask = cv2.findHomography(points1, points2, cv2.RANSAC)
-        return cv2.warpPerspective(image, h, (width, height))
+        return cv2.warpPerspective(image, h, (width, height)) if h is not None else None
