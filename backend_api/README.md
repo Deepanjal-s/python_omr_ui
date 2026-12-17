@@ -1,42 +1,63 @@
-# Local Python API (no UI)
+# Local OMR API
 
-This API uses the existing `src/` OMR engine directly, in an isolated subprocess per PDF. It never imports Tkinter, Firestore, or the desktop application. Keep this folder in the repository alongside `src/` and `samples/`.
+The API uses the OMR engine in `src/`. Each upload runs in a separate headless worker.
 
 ## Run
 
-From the repository root:
+From the repository root, create a virtual environment and install the API and engine requirements.
 
 ```bash
-python3 -m venv backend_api/.venv
-source backend_api/.venv/bin/activate
-pip install -r backend_api/requirements.txt
-export OMR_API_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
-export OMR_ALLOWED_ORIGINS='http://localhost:5173,https://YOUR-ACCOUNT.github.io'
-# Copy the token into the frontend's local settings. It is not a Supabase key.
-printf '%s\n' "$OMR_API_TOKEN"
-uvicorn backend_api.app:app --host 127.0.0.1 --port 8000
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r backend_api/requirements.txt
+read -rsp 'Local API token (at least 24 characters): ' OMR_API_TOKEN
+printf '\n'
+export OMR_API_TOKEN
+uvicorn backend_api.app:app --host 127.0.0.1 --port 8937
 ```
 
-Use a stable token in your local shell configuration if you want browser settings to keep working across API restarts. Bind to loopback. Do not expose the service publicly without a deployment-specific authentication/TLS design.
+Use a randomly generated token and enter the same value in the client settings. The local API URL is `http://127.0.0.1:8937`. The API works with one Uvicorn process and keeps job state in memory.
 
-## API
+| Environment variable | Purpose |
+| --- | --- |
+| `OMR_API_TOKEN` | Required bearer token with at least 24 characters. |
+| `OMR_ALLOWED_ORIGINS` | Comma-separated browser origins. Defaults to `http://localhost:5173`. Set this to the exact origin of your client when it differs. |
+| `OMR_HEADLESS` | Set to `1` for command-line engine runs without a display. API workers set it automatically. |
+| `TMPDIR` | Optional temporary directory for uploads, previews, and results. The API uses the system temporary directory by default. |
 
-Every endpoint requires `Authorization: Bearer <local-token>`.
+## Endpoints
 
-- `GET /health`: connection check.
-- `GET /templates`: template names found in `samples/*/template.json`.
-- `POST /jobs`: multipart `pdf`, `template`, and `dpi` (100–300); returns job ID, HTTP 202.
-- `GET /jobs/{id}`: running/completed/failed state; completed rows contain page number, named responses, multiple-mark flag, and any error.
-- `GET /jobs/{id}/pages/{page}/page`: original rendered page.
-- `GET /jobs/{id}/pages/{page}/marked`: annotated OMR image when available.
-- `DELETE /jobs/{id}`: delete a finished batch's temporary files.
+Send `Authorization: Bearer <local-token>` on each request.
 
-One job runs at a time. Limits: 50 MB PDF, 200 pages, 30 megapixels per rendered page, 15-minute worker timeout. Pages with alignment/recognition failures are returned for exclusion; they cannot be uploaded by the frontend. Every PDF page is a student sheet; there is no first-page answer-key fallback. Scoring happens in the Supabase import RPC against the selected quiz.
+| Endpoint | Result |
+| --- | --- |
+| `GET /health` | Readiness status. |
+| `GET /templates` | Names of installed templates. |
+| `GET /templates/{name}` | Template JSON; unknown names return 404. |
+| `POST /jobs` | Submit multipart fields `pdf` (PDF, JPEG, or PNG), `template`, and optional `dpi`. Returns HTTP 202 with the job ID. |
+| `GET /jobs/{id}` | Job status and, on completion, page rows with `responses`, `multiple_marks`, `warnings`, and `error`. |
+| `GET /jobs/{id}/pages/{page}/page` | Original grayscale PNG preview for a 1-based page. |
+| `GET /jobs/{id}/pages/{page}/marked` | Annotated PNG preview. |
+| `DELETE /jobs/{id}` | Remove a finished job and its temporary files. |
 
-The browser sends processing settings per request. The API does not store settings in Supabase and has no Supabase credentials. PDF/images/results are temporary local files, cleared on normal shutdown or explicit deletion. Job IDs are held in memory and do not survive restarts. Delete batches after use; an abnormal process termination may leave operating-system temporary files.
+The API recognizes file formats by their signatures. Images produce one page. A PDF can contain 1–200 unencrypted pages. The optional PDF DPI ceiling is 100–300 and defaults to 200. PDF pages target a longest side of 2,000 pixels at or below the ceiling. Rendered PDF pages and decoded image uploads have a 30-megapixel limit. Uploads are limited to 50 MiB. One job can run at a time, with a 15-minute worker timeout.
 
-## GitHub Pages connection
+A page with more than half its multiple-choice fields empty has a message in `warnings`. Identifier fields do not count toward that threshold. Each page, including a potential answer key, is recognized independently. Multiple selections are preserved in option order, for example `"AC"`. The API does not score the results. Delete finished jobs to clear their local inputs, previews, and results.
 
-Set `OMR_ALLOWED_ORIGINS` to the exact Pages origin (scheme and hostname, without repository path). Local API access from an HTTPS page depends on the browser's loopback/local-network policy and permission. Allow local-network access if prompted. If blocked, use a trusted HTTPS endpoint for this local service or run the frontend locally. CORS alone cannot override a browser network restriction.
+## Templates
 
-Worker logs stay on the local machine. Real-sheet accuracy depends on using the matching physical template; test with your scanner and sheets before relying on a batch.
+The API loads `templates/<name>/template.json` and supports templates already installed under `samples/`. When names overlap, `templates/` takes precedence. Keep the template's alignment assets beside its JSON.
+
+- `120q` uses the 120-question template and marker.
+- `pragathi_200q` uses four printed square markers, with feature-based alignment as a fallback.
+- `Standard_Template` and `omr_template_data_100` are the existing desktop layouts.
+
+## Checks
+
+```bash
+OMR_HEADLESS=1 python -m pytest backend_api/test_api.py backend_api/test_worker.py
+OMR_HEADLESS=1 python s200_cmp.py /path/to/omr-200q-blank.pdf
+OMR_HEADLESS=1 python s200_synth.py /path/to/omr-200q-blank.pdf /path/to/synthetic.pdf
+```
+
+The 200q scripts use 20 deterministic synthetic pages, rotations up to 3 degrees, and a fill intensity of 110 on the 0–255 grayscale scale. The comparison prints aggregate counts.
