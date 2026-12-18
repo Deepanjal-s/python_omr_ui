@@ -31,6 +31,12 @@ class ImageInstanceOps:
 
     def apply_preprocessors(self, file_path, in_omr, template):
         tuning_config = self.tuning_config
+        preprocessors = iter(template.pre_processors)
+        if template.pre_processors and template.pre_processors[0].uses_original_size:
+            in_omr = next(preprocessors).apply_filter(in_omr, file_path)
+            if in_omr is None or len(template.pre_processors) == 1:
+                return in_omr
+
         # resize to conform to template
         in_omr = ImageUtils.resize_util(
             in_omr,
@@ -39,13 +45,14 @@ class ImageInstanceOps:
         )
 
         # run pre_processors in sequence
-        for pre_processor in template.pre_processors:
+        for pre_processor in preprocessors:
             in_omr = pre_processor.apply_filter(in_omr, file_path)
             if in_omr is None:
                 break
         return in_omr
 
     def read_omr_response(self, template, image, name, save_dir=None):
+        self.multiple_mark_fields = set()
         config = self.tuning_config
         auto_align = config.alignment_params.auto_align
         try:
@@ -361,6 +368,8 @@ class ImageInstanceOps:
                     # a single digit into a garbled multi-character string. Collapse to the
                     # single darkest bubble instead, while still flagging the sheet as
                     # multi-marked so it gets routed for manual review.
+                    if len(detected_bubbles) > 1:
+                        self.multiple_mark_fields.add(field_block_bubbles[0].field_label)
                     if is_digit_col and len(detected_bubbles) > 1:
                         strip_vals = all_q_vals[strip_start_box_no:total_q_box_no]
                         min_idx = strip_vals.index(min(strip_vals))

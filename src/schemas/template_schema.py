@@ -73,6 +73,7 @@ TEMPLATE_SCHEMA = {
                             "CropOnMarkers",
                             "CropPage",
                             "FeatureBasedAlignment",
+                            "SquareCornerAlignment",
                             "GaussianBlur",
                             "Levels",
                             "MedianBlur",
@@ -104,7 +105,7 @@ TEMPLATE_SCHEMA = {
                     },
                     {
                         "if": {
-                            "properties": {"name": {"const": "FeatureBasedAlignment"}}
+                            "properties": {"name": {"enum": ["FeatureBasedAlignment", "SquareCornerAlignment"]}}
                         },
                         "then": {
                             "properties": {

@@ -1,5 +1,9 @@
 # Test Manager Application - Setup & User Manual
 
+## Local OMR API
+
+The headless API accepts PDF, JPEG, and PNG uploads. See the [API guide](backend_api/README.md) for setup, endpoints, templates, environment variables, and tests.
+
 This repository contains a cross-platform desktop GUI application (Tkinter) for managing OMR test forms, converting scanned PDFs into images, executing OMR evaluations, and syncing results with Google Firestore.
 
 This guide is structured into two parts:

@@ -79,6 +79,13 @@ class ProcessorManager:
             logger.warning(f"Failed to manually import FeatureBasedAlignment: {e}")
 
         try:
+            from src.processors.SquareCornerAlignment import SquareCornerAlignment
+            self.processors["SquareCornerAlignment"] = SquareCornerAlignment
+            logger.info("Manually registered SquareCornerAlignment")
+        except Exception as e:
+            logger.warning(f"Failed to manually import SquareCornerAlignment: {e}")
+
+        try:
             from src.processors.builtins import Levels, MedianBlur, GaussianBlur
             self.processors["Levels"] = Levels
             self.processors["MedianBlur"] = MedianBlur

@@ -1,0 +1,75 @@
+# Local OMR API
+
+The API uses the OMR engine in `src/`. Each upload runs in a separate headless worker.
+
+## Run
+
+From the repository root, create a virtual environment and install the API and engine requirements.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r backend_api/requirements.txt
+read -rsp 'Local API token (at least 24 characters): ' OMR_API_TOKEN
+printf '\n'
+export OMR_API_TOKEN
+uvicorn backend_api.app:app --host 127.0.0.1 --port 8937
+```
+
+Use a randomly generated token and enter the same value in the client settings. The local API URL is `http://127.0.0.1:8937`. The API works with one Uvicorn process and keeps job state in memory.
+
+| Environment variable | Purpose |
+| --- | --- |
+| `OMR_API_TOKEN` | Required bearer token with at least 24 characters. |
+| `OMR_ALLOWED_ORIGINS` | Comma-separated browser origins. Defaults to `http://localhost:5173`. Set this to the exact origin of your client when it differs. |
+| `OMR_HEADLESS` | Set to `1` for command-line engine runs without a display. API workers set it automatically. |
+| `TMPDIR` | Optional temporary directory for uploads, previews, and results. The API uses the system temporary directory by default. |
+
+## Endpoints
+
+Send `Authorization: Bearer <local-token>` on each request.
+
+| Endpoint | Result |
+| --- | --- |
+| `GET /health` | Readiness status. |
+| `GET /templates` | Names of installed templates. |
+| `GET /templates/{name}` | Template JSON; unknown names return 404. |
+| `POST /jobs` | Submit multipart fields `pdf` (PDF, JPEG, or PNG), `template`, and optional `dpi`. Returns HTTP 202 with the job ID. |
+| `GET /jobs/{id}` | Job status and, on completion, page rows with `responses`, `multiple_marks`, `warnings`, and `error`. |
+| `GET /jobs/{id}/pages/{page}/page` | Original grayscale PNG preview for a 1-based page. |
+| `GET /jobs/{id}/pages/{page}/marked` | Annotated PNG preview. |
+| `DELETE /jobs/{id}` | Remove a finished job and its temporary files. |
+
+The API recognizes file formats by their signatures. Images produce one page. A PDF can contain 1–200 unencrypted pages. The optional PDF DPI ceiling is 100–300 and defaults to 200. PDF pages target a longest side of 2,000 pixels at or below the ceiling. Rendered PDF pages and decoded image uploads have a 30-megapixel limit. Uploads are limited to 50 MiB. One job can run at a time, with a 15-minute worker timeout.
+
+A page with more than half its multiple-choice fields empty has a message in `warnings`. Identifier fields do not count toward that threshold. Each page, including a potential answer key, is recognized independently. Multiple selections are preserved in option order, for example `"AC"`. The API does not score the results. Delete finished jobs to clear their local inputs, previews, and results.
+
+## Templates
+
+The API loads `templates/<name>/template.json` and supports templates already installed under `samples/`. When names overlap, `templates/` takes precedence. Keep the template's alignment assets beside its JSON.
+
+- `120q` uses the 120-question template and marker.
+- `pragathi_200q` uses four printed square markers, with feature-based alignment as a fallback.
+- `Standard_Template` and `omr_template_data_100` are the existing desktop layouts.
+
+## Checks
+
+```bash
+OMR_HEADLESS=1 python -m pytest backend_api/test_api.py backend_api/test_worker.py
+OMR_HEADLESS=1 python s200_cmp.py /path/to/omr-200q-blank.pdf
+OMR_HEADLESS=1 python s200_synth.py /path/to/omr-200q-blank.pdf /path/to/synthetic.pdf
+```
+
+The 200q scripts use 20 deterministic synthetic pages, rotations up to 3 degrees, and a fill intensity of 110 on the 0–255 grayscale scale. The comparison prints aggregate counts.
+
+## Paper quiz review
+
+Completed scan rows include `multiple_mark_fields` alongside the existing
+page-wide `multiple_marks` flag. It lists the detected fields with overlapping
+marks, including a digit field whose answer was reduced to the darkest choice.
+The web review can then apply the quiz's multi-answer rule without hiding
+identifier conflicts.
+
+Use authenticated `GET /templates/{name}/blank` for a printable blank asset
+bundled with the template. Available assets include the blank
+`pragathi_200q` reference. For `120q`, use the school's matching blank PDF.
