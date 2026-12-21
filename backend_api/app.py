@@ -20,7 +20,10 @@ ROOT = Path(__file__).resolve().parents[1]
 TOKEN = os.environ.get('OMR_API_TOKEN', '')
 if len(TOKEN) < 24:
     raise RuntimeError('Set OMR_API_TOKEN to a random string of at least 24 characters')
-ORIGINS = os.environ.get('OMR_ALLOWED_ORIGINS', 'http://localhost:5173').split(',')
+# Exact browser origins allowed to call this local API: the local web OMR dev server and the hosted web OMR.
+# https://pragament.github.io stays until the old GitHub Pages address is confirmed retired.
+DEFAULT_ORIGINS = 'http://localhost:5173,https://omr.technikh.com,https://pragament.github.io'
+ORIGINS = [o.strip() for o in os.environ.get('OMR_ALLOWED_ORIGINS', DEFAULT_ORIGINS).split(',') if o.strip()]
 app = FastAPI(title='Local OMR API')
 app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_methods=['GET', 'POST', 'DELETE'],
                    allow_headers=['Authorization', 'Content-Type'])

@@ -2,7 +2,7 @@
 
 ## Local OMR API
 
-The headless API accepts PDF, JPEG, and PNG uploads. See the [API guide](backend_api/README.md) for setup, endpoints, templates, environment variables, and tests.
+The headless API accepts PDF, JPEG, and PNG uploads. See the [API guide](backend_api/README.md) for setup, endpoints, templates, environment variables, and tests. The hosted web OMR at `https://omr.technikh.com` is allowed by default; see `OMR_ALLOWED_ORIGINS` in the API guide.
 
 This repository contains a cross-platform desktop GUI application (Tkinter) for managing OMR test forms, converting scanned PDFs into images, executing OMR evaluations, and syncing results with Google Firestore.
 

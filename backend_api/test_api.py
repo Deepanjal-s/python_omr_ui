@@ -22,6 +22,21 @@ def test_origin_preflight():
     assert 'access-control-allow-origin' not in response.headers
 
 
+def preflight(origin):
+    return client.options('/jobs', headers={'Origin': origin, 'Access-Control-Request-Method': 'POST',
+                                            'Access-Control-Request-Headers': 'authorization'})
+
+
+def test_default_origins_allow_hosted_web_omr_only_exactly():
+    for origin in ['https://omr.technikh.com', 'https://pragament.github.io']:
+        response = preflight(origin)
+        assert response.status_code == 200
+        assert response.headers['access-control-allow-origin'] == origin
+    for origin in ['http://omr.technikh.com', 'https://omr.technikh.com.evil.example', 'https://evil-omr.technikh.com',
+                   'https://evil-technikh.com', 'https://other.github.io', 'https://omr.technikh.com:8443']:
+        assert 'access-control-allow-origin' not in preflight(origin).headers, origin
+
+
 def test_reject_invalid_input_and_release_slot():
     response = client.post('/jobs', headers=headers, data={'template': 'Standard_Template', 'dpi': '200'},
                            files={'pdf': ('scan.pdf', b'not a PDF', 'application/pdf')})
