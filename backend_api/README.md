@@ -18,10 +18,12 @@ uvicorn backend_api.app:app --host 127.0.0.1 --port 8937
 
 Use a randomly generated token and enter the same value in the client settings. The local API URL is `http://127.0.0.1:8937`. The API works with one Uvicorn process and keeps job state in memory.
 
+The hosted web OMR is at `https://omr.technikh.com`. With the default `OMR_ALLOWED_ORIGINS` it can reach this API on the same computer: in its settings, set the scanner URL to `http://127.0.0.1:8937` and the same token, and when Chrome asks to allow access to devices on the local network, choose Allow.
+
 | Environment variable | Purpose |
 | --- | --- |
 | `OMR_API_TOKEN` | Required bearer token with at least 24 characters. |
-| `OMR_ALLOWED_ORIGINS` | Comma-separated browser origins. Defaults to `http://localhost:5173`. Set this to the exact origin of your client when it differs. |
+| `OMR_ALLOWED_ORIGINS` | Comma-separated exact browser origins. Defaults to `http://localhost:5173,https://omr.technikh.com,https://pragament.github.io` (local web OMR dev server, hosted web OMR, and the old GitHub Pages address until it is retired). Setting it replaces the default, so list every origin you use. |
 | `OMR_HEADLESS` | Set to `1` for command-line engine runs without a display. API workers set it automatically. |
 | `TMPDIR` | Optional temporary directory for uploads, previews, and results. The API uses the system temporary directory by default. |
 
